@@ -6,6 +6,9 @@ It is available in [this CMAverse development fork](https://github.com/Chuqi-Che
 under Linda Valeri's supervision. The method is described by
 [Domingo-Relloso et al. (2026)](https://doi.org/10.1002/sim.70425).
 
+See the [command website](https://chuqi-chen.github.io/cmest_pathcomprisk/) for a quickstart guide, a method overview, runnable examples, and the function reference.
+
+
 Install the development fork and load CMAverse:
 
 ```r
