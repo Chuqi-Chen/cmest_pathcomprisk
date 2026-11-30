@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Supported mediator, competing-event and Aalen outcome models, counterfactual paths, and bootstrap inference.">
+  <link rel="canonical" href="https://chuqi-chen.github.io/cmest_pathcomprisk/method.html">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/copy.js" defer></script>
+  <title>Method · cmest_pathcomprisk</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html">cmest_pathcomprisk</a>
+    <nav class="menu" aria-label="Main navigation">
+      <a href="quickstart.html">Quickstart</a><a href="method.html" aria-current="page">Method</a><a href="examples.html">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
+      <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk" class="github">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+<article><p class="label">Statistical method</p>
+<h1>The mediational g-formula</h1>
+<p class="lead">The command compares four counterfactual paths. Each path assigns an
+  exposure value to the outcome, competing event, and mediator processes.</p>
+<section id="models">
+  <h2>Supported models</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">Process</th><th scope="col">Model</th><th scope="col">What to supply</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Mediator</th><td>Linear regression</td><td><code>mreg</code> is a list of fitted
+        <code>lm()</code> models, one for each continuous mediator measurement.</td></tr>
+      <tr><th scope="row">Competing event</th><td>Binomial regression</td><td><code>dreg</code> is a list of fitted
+        binomial <code>glm()</code> models for new competing events in each interval.
+        Use <code>dreg = NULL</code> when no competing event is modeled.</td></tr>
+      <tr><th scope="row">Primary outcome</th><td>Aalen additive hazards</td><td><code>yreg</code> is a
+        <code>timereg::aalen()</code> fit on <code>Surv(start, stop, event)</code>. Wrap each predictor,
+        including the time-varying mediator, in <code>const()</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Use explicit predictors in the formulas. In long format, each mediator value
+    is current from its measurement time to the next measurement or the end of
+    follow-up. See the <a href="reference/cmest_pathcomprisk.html">reference</a>
+    for supported predictors, risk sets, and missing values.</p>
+</section>
+<section id="effects">
+  <h2>Paths and effect definitions</h2>
+  <p>Let <code>a</code> be the reference exposure and <code>astar</code> the
+    comparison exposure. The table shows which exposure value enters each process
+    for the four mean predictions.</p>
+  <div class="table-scroll" tabindex="0" aria-label="Counterfactual exposure assignments">
+    <table>
+      <thead><tr><th scope="col">Mean prediction</th><th scope="col">Outcome</th>
+        <th scope="col">Competing event</th><th scope="col">Mediator</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">μ<sub>0</sub></th><td><code>a</code></td><td><code>a</code></td><td><code>a</code></td></tr>
+        <tr><th scope="row">μ<sub>1</sub></th><td class="comparison"><code>astar</code></td><td><code>a</code></td><td><code>a</code></td></tr>
+        <tr><th scope="row">μ<sub>2</sub></th><td class="comparison"><code>astar</code></td><td class="comparison"><code>astar</code></td><td><code>a</code></td></tr>
+        <tr><th scope="row">μ<sub>3</sub></th><td class="comparison"><code>astar</code></td><td class="comparison"><code>astar</code></td><td class="comparison"><code>astar</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <dl>
+    <dt>DE = μ<sub>1</sub> − μ<sub>0</sub></dt>
+    <dd>Direct effect through the primary outcome process.</dd>
+    <dt>IED = μ<sub>2</sub> − μ<sub>1</sub></dt>
+    <dd>Indirect effect through the competing event process. With <code>dreg = NULL</code>, this is zero.</dd>
+    <dt>IEM = μ<sub>3</sub> − μ<sub>2</sub></dt>
+    <dd>Indirect effect through the longitudinal mediator process.</dd>
+    <dt>TE = μ<sub>3</sub> − μ<sub>0</sub></dt>
+    <dd>Total effect for the full exposure contrast.</dd>
+  </dl>
+  <p>The three components sum to the total effect within each bootstrap replicate.
+    The reported median is calculated separately for each effect.</p>
+</section>
+<section id="scales">
+  <h2>Effect scales</h2>
+  <ul>
+    <li><code>estimate = "hazard"</code> contrasts the constant-coefficient Aalen
+      linear predictors. The default multiplier reports the contrast per 100,000
+      units of follow-up, or per 100,000 person-years if time is in years.</li>
+    <li><code>estimate = "sp"</code> contrasts predicted survival probabilities at
+      horizon <code>t</code> and reports differences in percentage points. Set
+      <code>t</code> within observed follow-up, using the same time unit as the data.</li>
+  </ul>
+</section>
+<section id="bootstrap">
+  <h2>Bootstrap</h2>
+  <p>The command resamples participants in wide format, refits the models, and
+    simulates histories along each path. It then summarizes each effect by the
+    median and equal-tailed percentile interval. Use <code>nboot</code> to set
+    the number of resamples and <code>ncores</code> to select sequential or parallel execution.</p>
+  <p>See the <a href="reference/cmest_pathcomprisk.html#bootstrap-and-model-simulation">bootstrap details</a>
+    for how model predictions are generated on each scale.</p>
+</section>
+<section id="paper">
+  <h2>Read the paper</h2>
+  <p>The method follows Domingo-Relloso et al. (2026). The
+    <a href="https://doi.org/10.1002/sim.70425">paper</a> describes the estimands, identification assumptions,
+    and Strong Heart Study application.</p>
+</section></article>
+<aside><p>On this page</p><nav aria-label="On this page"><a href="#models">Models</a>
+<a href="#effects">Paths and effects</a>
+<a href="#scales">Effect scales</a>
+<a href="#bootstrap">Bootstrap</a>
+<a href="#paper">Paper</a></nav></aside>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Developed by Chuqi Chen under Linda Valeri’s supervision.</p>
+    <p><a href="https://bs1125.github.io/CMAverse/">CMAverse project</a> · <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

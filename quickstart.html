@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Install the CMAverse development fork and run cmest_pathcomprisk with synthetic data or your own fitted models.">
+  <link rel="canonical" href="https://chuqi-chen.github.io/cmest_pathcomprisk/quickstart.html">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/copy.js" defer></script>
+  <title>Quickstart · cmest_pathcomprisk</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html">cmest_pathcomprisk</a>
+    <nav class="menu" aria-label="Main navigation">
+      <a href="quickstart.html" aria-current="page">Quickstart</a><a href="method.html">Method</a><a href="examples.html">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
+      <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk" class="github">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+<article><p class="label">Quickstart</p>
+<h1>Run your first analysis</h1>
+<p class="lead">Install the fork, try the bundled example, then pass your own data and models.</p>
+<section id="install">
+  <h2>Install and load CMAverse</h2>
+  <p>Run the installation in a fresh R session. After installation, use
+    <code>library(CMAverse)</code> in your analysis.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r"># Run once if remotes is missing
+install.packages("remotes")
+
+remotes::install_github(
+  "Chuqi-Chen/cmest_pathcomprisk",
+  ref = "master",
+  build_vignettes = FALSE,
+  upgrade = "never"
+)
+library(CMAverse)</code></pre>
+  <button class="copy" type="button" aria-label="Copy installation R code" hidden>Copy</button>
+</div>
+  <p>For help in R, enter <code>?cmest_pathcomprisk</code>.</p>
+</section>
+<section id="example">
+  <h2>Try the bundled example</h2>
+  <p>This script fits the required models using 3,000 synthetic participants at
+    three measurement times. It runs 20 bootstrap replicates on four workers
+    and prints the effects and their intervals.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r">source(system.file(
+  "examples", "pathcomprisk_example.R",
+  package = "CMAverse", mustWork = TRUE
+))</code></pre>
+  <button class="copy" type="button" aria-label="Copy example R code" hidden>Copy</button>
+</div>
+  <p>Follow each step on the <a href="examples.html">Examples page</a>.</p>
+</section>
+<section id="data">
+  <h2>Prepare your data</h2>
+  <ul>
+    <li>Use a wide data frame with one row per participant. Include a baseline exposure
+      and all variables required by model formulas and <code>subset</code> expressions.</li>
+    <li>Order <code>mvar</code>, <code>time_points</code>, <code>mreg</code>, and
+      <code>dreg</code> (when supplied) by visit. Measure time from baseline, with the
+      first visit at zero and subsequent visits in increasing order.</li>
+    <li>Record follow-up to the earliest primary event, competing event, or censoring.
+      Use the same time unit as the visit times. The primary event indicator is
+      1 for a primary event at the end of follow-up and 0 otherwise.</li>
+    <li>Fit the mediator and competing-event models in the eligible risk sets for
+      each visit. Keep the variables that define those sets in the wide data so
+      the bootstrap can refit the models.</li>
+  </ul>
+</section>
+<section id="call">
+  <h2>Call the command</h2>
+  <p>This template assumes your wide data are in <code>dat</code>, you have
+    fitted three mediator models (<code>M1</code>–<code>M3</code>), three
+    competing-event models (<code>L1</code>–<code>L3</code>), and the Aalen
+    outcome model <code>Y</code>. Replace the column names and exposure values
+    with the ones for your analysis.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r">mvar &lt;- c("M_1", "M_2", "M_3")
+time_points &lt;- c("time_1", "time_2", "time_3")
+
+fit &lt;- cmest_pathcomprisk(
+  dreg = list(L1, L2, L3), mreg = list(M1, M2, M3), mvar = mvar,
+  yreg = Y, avar = "E", a = 0, astar = 1,
+  data = dat, time_points = time_points,
+  yreg_time = "time_to_event", yreg_event = "eventHappened", yreg_mvar = "M",
+  estimate = "hazard", peryr = 100000, nboot = 1000, ncores = 1
+)
+fit</code></pre>
+  <button class="copy" type="button" aria-label="Copy function call R code" hidden>Copy</button>
+</div>
+  <div class="note"><p>The reference and comparison values default to
+    <code>a = 0</code> and <code>astar = 1</code>. Set them to the contrast you
+    want to estimate. Choose a worker count with <code>ncores</code> and call
+    <code>set.seed()</code> before the analysis to reproduce a run.</p></div>
+  <p>See the <a href="reference/cmest_pathcomprisk.html#arguments">function
+    reference</a> for the complete argument list and supported model formulas.</p>
+</section>
+<section id="output">
+  <h2>Read the output</h2>
+  <p><code>fit</code> lists <code>DE</code>, <code>IEM</code>, <code>IED</code>,
+    and <code>TE</code>. Each entry displays
+    <code>median (lower, upper)</code> using the bootstrap replicates. The
+    interval level defaults to 95%.</p>
+  <p><a href="method.html#scales">Choose the effect scale</a></p>
+</section></article>
+<aside><p>On this page</p><nav aria-label="On this page"><a href="#install">Installation</a>
+<a href="#example">Bundled example</a>
+<a href="#data">Data</a>
+<a href="#call">Command</a>
+<a href="#output">Output</a></nav></aside>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Developed by Chuqi Chen under Linda Valeri’s supervision.</p>
+    <p><a href="https://bs1125.github.io/CMAverse/">CMAverse project</a> · <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

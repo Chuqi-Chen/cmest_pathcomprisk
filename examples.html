@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fit the mediator, competing-event and outcome models, then estimate hazard and survival contrasts on bundled synthetic data.">
+  <link rel="canonical" href="https://chuqi-chen.github.io/cmest_pathcomprisk/examples.html">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/copy.js" defer></script>
+  <title>Examples · cmest_pathcomprisk</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="index.html">cmest_pathcomprisk</a>
+    <nav class="menu" aria-label="Main navigation">
+      <a href="quickstart.html">Quickstart</a><a href="method.html">Method</a><a href="examples.html" aria-current="page">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
+      <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk" class="github">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+<article><p class="label">Runnable examples</p>
+<h1>Analyze three mediator visits</h1>
+<p class="lead">Use the bundled synthetic data to fit all three model types
+and estimate effects on both scales.</p>
+<p><a href="quickstart.html#install">Install the fork</a> first. Run the chunks
+  in sequence or <a href="examples/pathcomprisk_example.R" download>download the full hazard script</a>.</p>
+<section id="load">
+  <h2>Load the example data</h2>
+  <p>The dataset has 3,000 synthetic participants with follow-up in years.</p>
+  <ul class="visits" aria-label="Mediator measurement times">
+    <li>Baseline · <code>M_1</code></li>
+    <li>Year 4 · <code>M_2</code></li>
+    <li>Year 8 · <code>M_3</code></li>
+  </ul>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r">library(survival)
+library(timereg)
+library(CMAverse)
+
+
+# Synthetic data; one row per subject; follow-up is in years.
+dat &lt;- read.csv(system.file("extdata", "pathcomprisk_example.csv",
+                            package = "CMAverse"), na.strings = "NA")
+mvar &lt;- c("M_1", "M_2", "M_3")
+time_points &lt;- c("time_1", "time_2", "time_3")</code></pre>
+  <button class="copy" type="button" aria-label="Copy data setup R code" hidden>Copy</button>
+</div>
+</section>
+<section id="models">
+  <h2>Fit mediator and competing-event models</h2>
+  <p>Use <code>risk_2</code> and <code>risk_3</code> to restrict later fits
+    to their eligible risk sets. Each <code>D</code> variable represents a new
+    competing event in its interval.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r">mreg &lt;- list(
+  lm(M_1 ~ E + C, data = dat),
+  lm(M_2 ~ E + M_1 + C, data = dat, subset = risk_2),
+  lm(M_3 ~ E + M_2 + C, data = dat, subset = risk_3)
+)
+dreg &lt;- list(
+  glm(D1 ~ E + M_1 + C, data = dat, family = binomial("logit")),
+  glm(D2 ~ E + M_2 + C, data = dat,
+      subset = risk_2, family = binomial("logit")),
+  glm(D3 ~ E + M_3 + C, data = dat,
+      subset = risk_3, family = binomial("logit"))
+)</code></pre>
+  <button class="copy" type="button" aria-label="Copy mediator and competing-event models R code" hidden>Copy</button>
+</div>
+</section>
+<section id="outcome">
+  <h2>Fit the outcome model</h2>
+  <p>Use <code>tmerge()</code> to split follow-up at the recorded measurement
+    times, then fit an Aalen additive hazards model with constant effects.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r">outcome_long &lt;- tmerge(
+  dat, dat, id = id,
+  endpt = event(time_to_event, eventHappened)
+)
+mediator_long &lt;- reshape(
+  dat, direction = "long",
+  varying = list(mvar, time_points),
+  v.names = c("M", "mediator_time"),
+  timevar = "visit", times = seq_along(mvar), idvar = "id"
+)
+mediator_long &lt;- mediator_long[
+  order(mediator_long$id, mediator_long$mediator_time),
+]
+outcome_long &lt;- tmerge(
+  outcome_long, mediator_long, id = id,
+  M = tdc(mediator_time, M)
+)
+set.seed(2026)
+yreg &lt;- aalen(
+  Surv(tstart, tstop, endpt) ~ const(E) + const(M) + const(C),
+  data = outcome_long, n.sim = 0, robust = 1, resample.iid = 1
+)</code></pre>
+  <button class="copy" type="button" aria-label="Copy Aalen outcome model R code" hidden>Copy</button>
+</div>
+</section>
+<section id="hazard">
+  <h2>Estimate hazard differences</h2>
+  <p>The example compares <code>a = 1.434303</code> with
+    <code>astar = 2.569418</code>. With follow-up in years,
+    <code>peryr = 100000</code> expresses contrasts per 100,000 person-years.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r"># Use 20 bootstrap replicates for this quick example.
+# For an analysis, choose the bootstrap count appropriate to the study.
+# set.seed() is optional and belongs in the analysis, not in the command.
+set.seed(2026)
+fit &lt;- cmest_pathcomprisk(
+  data = dat, avar = "E", a = 1.434303, astar = 2.569418,
+  mreg = mreg, mvar = mvar, dreg = dreg, yreg = yreg,
+  time_points = time_points,
+  yreg_time = "time_to_event", yreg_event = "eventHappened",
+  yreg_mvar = "M", estimate = "hazard", peryr = 100000,
+  nboot = 20, conf_level = 0.95, ncores = 4
+)
+
+
+print(fit)</code></pre>
+  <button class="copy" type="button" aria-label="Copy hazard analysis R code" hidden>Copy</button>
+</div>
+  <div class="table-scroll"><table class="result-table" aria-label="Example estimates">
+<thead><tr><th scope="col">Effect</th><th scope="col">Median</th>
+<th scope="col">95% CI lower</th><th scope="col">95% CI upper</th></tr></thead>
+<tbody><tr><th scope="row">DE</th><td>247.005</td><td>28.026</td><td>497.669</td></tr><tr><th scope="row">IEM</th><td>142.843</td><td>-59.613</td><td>269.914</td></tr><tr><th scope="row">IED</th><td>-1.389</td><td>-6.382</td><td>1.598</td></tr><tr><th scope="row">TE</th><td>393.559</td><td>176.322</td><td>592.337</td></tr></tbody>
+</table></div>
+</section>
+<section id="survival">
+  <h2>Estimate survival probability differences</h2>
+  <p>Reuse the fitted models and set <code>estimate = "sp"</code> with
+    <code>t = 20</code> years. The effects are in percentage points.</p>
+  <div class="code-block">
+  <pre tabindex="0"><code class="language-r"># Run pathcomprisk_example.R first to prepare the data and models.
+set.seed(2026)
+fit_sp &lt;- cmest_pathcomprisk(
+  dreg = dreg, mreg = mreg, mvar = mvar, yreg = yreg,
+  avar = "E", a = 1.434303, astar = 2.569418,
+  data = dat, time_points = time_points,
+  yreg_time = "time_to_event", yreg_event = "eventHappened", yreg_mvar = "M",
+  estimate = "sp", t = 20, nboot = 20, ncores = 4
+)
+print(fit_sp)</code></pre>
+  <button class="copy" type="button" aria-label="Copy survival analysis R code" hidden>Copy</button>
+</div>
+  <div class="table-scroll"><table class="result-table" aria-label="Example estimates">
+<thead><tr><th scope="col">Effect</th><th scope="col">Median</th>
+<th scope="col">95% CI lower</th><th scope="col">95% CI upper</th></tr></thead>
+<tbody><tr><th scope="row">DE</th><td>-4.052</td><td>-6.868</td><td>-1.765</td></tr><tr><th scope="row">IEM</th><td>-1.735</td><td>-3.162</td><td>-0.313</td></tr><tr><th scope="row">IED</th><td>0.023</td><td>-0.011</td><td>0.096</td></tr><tr><th scope="row">TE</th><td>-5.732</td><td>-7.865</td><td>-3.864</td></tr></tbody>
+</table></div>
+  <div class="note"><p>Both examples use 20 bootstrap replicates to demonstrate
+    the command. For an analysis, choose the number of replicates appropriate
+    to your study.</p></div>
+</section></article>
+<aside><p>On this page</p><nav aria-label="On this page"><a href="#load">Data</a>
+<a href="#models">Mediator and competing event</a>
+<a href="#outcome">Outcome</a>
+<a href="#hazard">Hazard example</a>
+<a href="#survival">Survival example</a></nav></aside>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Developed by Chuqi Chen under Linda Valeri’s supervision.</p>
+    <p><a href="https://bs1125.github.io/CMAverse/">CMAverse project</a> · <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>

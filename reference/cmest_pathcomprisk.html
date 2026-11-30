@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Arguments, defaults, returned effects and model requirements for CMAverse::cmest_pathcomprisk.">
+  <link rel="canonical" href="https://chuqi-chen.github.io/cmest_pathcomprisk/reference/cmest_pathcomprisk.html">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/copy.js" defer></script>
+  <title>Function reference · cmest_pathcomprisk</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="../index.html">cmest_pathcomprisk</a>
+    <nav class="menu" aria-label="Main navigation">
+      <a href="../quickstart.html">Quickstart</a><a href="../method.html">Method</a><a href="../examples.html">Examples</a><a href="../reference/cmest_pathcomprisk.html" aria-current="page">Reference</a>
+      <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk" class="github">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="wrap doc">
+<article><p class="label">Function reference</p><h1><code>cmest_pathcomprisk()</code></h1><p class="lead">Estimate path-specific effects with time-varying mediators and competing risks.</p><p><a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk/blob/master/man/cmest_pathcomprisk.Rd">R help source</a></p>
+
+
+
+<h2 id="description">Description</h2>
+
+<p>Implements the authors' mediational g-formula for a longitudinal continuous
+mediator, a time-to-event primary outcome, and an optional time-varying
+competing-event process. The function returns path-specific direct, mediator,
+and competing-event effects, together with their total effect, on either the
+additive-hazard or survival-probability scale. Uncertainty is evaluated by a
+subject-level nonparametric bootstrap in which every supplied regression
+model is refitted.
+</p>
+
+
+<h2 id="usage">Usage</h2>
+
+<pre><code class='language-R'>cmest_pathcomprisk(
+  dreg = NULL,
+  mreg,
+  mvar,
+  yreg,
+  avar = "E",
+  a = 0,
+  astar = 1,
+  data,
+  time_points,
+  yreg_time,
+  yreg_event,
+  yreg_mvar,
+  estimate = c("hazard", "sp"),
+  t = 20,
+  peryr = 100000,
+  nboot = 1000,
+  conf_level = 0.95,
+  ncores = 1L
+)
+</code></pre>
+
+
+<h2 id="arguments">Arguments</h2>
+
+<table class="argument-table">
+<tr><td><code id="dreg">dreg</code></td>
+<td>
+
+<p>Either <code>NULL</code>, when no competing event is modeled, or a list of
+fitted <code>stats::glm</code> objects in measurement-time order. The list must
+have exactly one element for every element of <code>mreg</code> and
+<code>mvar</code>.
+</p>
+<p>Every element must use <code>family = binomial(...)</code>. Any binomial link
+supported by <code>predict.glm(type = "response")</code> may be used. Model
+<code>k</code> must describe the occurrence of the new competing event in the
+interval associated with mediator visit <code>k</code>, among individuals who
+are still eligible for that interval. Its response must be an
+untransformed variable in <code>data</code>, coded as numeric or logical 0/1,
+or as a two-level factor whose second level represents the competing
+event. <code>NA</code> responses may be used outside the applicable risk set.
+</p>
+<p>The formula must list predictors explicitly; <code>.</code> is not supported.
+Every predictor and every variable used in <code>subset</code> must be stored in
+<code>data</code>, because the model is refitted after every bootstrap resample.
+A risk-set restriction should therefore be represented by a variable in
+<code>data</code>, or by an <code>NA</code> response outside the risk set. A model
+fitted from a detached, prefiltered data frame cannot in general be
+reconstructed correctly and should not be supplied.
+</p>
+</td></tr>
+<tr><td><code id="mreg">mreg</code></td>
+<td>
+
+<p>Nonempty list of fitted mediator models in measurement-time order. The
+current implementation accepts only objects whose class is exactly
+<code>"lm"</code>; generalized, binary, ordinal, multivariate, mixed, and other
+mediator models are not currently supported. Model <code>k</code> must have
+the untransformed response <code>mvar[k]</code>. The response variables named
+by <code>mvar</code> must be numeric. Offsets are not supported.
+</p>
+<p>Formulas must list all predictors explicitly and all predictors must be
+columns of <code>data</code>. Any <code>subset</code> condition must depend only on
+columns in <code>data</code>. As for <code>dreg</code>, restrictions for later visits
+must be reproducible during bootstrap refitting and must not rely on a
+detached data frame. The initial fits and all bootstrap fits must be full
+rank and have finite coefficients.
+</p>
+</td></tr>
+<tr><td><code id="mvar">mvar</code></td>
+<td>
+
+<p>Character vector of unique wide-format mediator column names, ordered
+from the first to the last measurement. It must have length
+<code>length(mreg)</code>; <code>mvar[k]</code> must be the response of
+<code>mreg[[k]]</code>. All named columns must exist in <code>data</code> and be
+numeric.
+</p>
+</td></tr>
+<tr><td><code id="yreg">yreg</code></td>
+<td>
+
+<p>A fitted <code>timereg::aalen</code> additive-hazards model. Its response must
+be a three-variable counting-process response of the form
+<code>survival::Surv(start, stop, event)</code>. The cumulative part of the
+Aalen model may contain only the baseline intercept. Every outcome
+predictor must have a constant coefficient and must therefore be wrapped
+in <code>const()</code> in the supplied model formula, after loading
+<span class="pkg">timereg</span>. Using <code>timereg::const()</code> inside the formula is not
+recognized as a constant-coefficient term by <code>timereg::aalen()</code>.
+</p>
+<p>The formula must list predictors explicitly and must include the long
+mediator named by <code>yreg_mvar</code>. All other outcome predictors must be
+available as columns of <code>data</code>. <code>poly()</code>, <code>scale()</code>,
+<code>splines::ns()</code>, and <code>splines::bs()</code> are not supported inside
+the outcome formula. If such a basis is required, calculate its columns
+in <code>data</code> before fitting the model and refer to those columns
+explicitly. Constant coefficients must be finite, and their names must be
+present, unique, and reproducible in the counterfactual Aalen design
+matrix.
+</p>
+<p>The supplied object defines and validates the outcome-model
+specification. Within each bootstrap sample the function rebuilds the
+counting-process data from <code>data</code>, <code>mvar</code>, <code>time_points</code>,
+<code>yreg_time</code>, and <code>yreg_event</code>, then refits this formula with
+<code>id = NULL</code>, <code>n.sim = 1000</code>, <code>robust = 1</code>, and
+<code>resample.iid = 1</code>, matching the authors' implementation.
+</p>
+</td></tr>
+<tr><td><code id="avar">avar</code></td>
+<td>
+
+<p>Length-one character string naming the baseline exposure column in
+<code>data</code>. Numeric and factor exposures are supported. The exposure
+should be measured before the mediator and outcome processes represented
+by the fitted models.
+</p>
+</td></tr>
+<tr><td><code id="a">a</code></td>
+<td>
+
+<p>Length-one, nonmissing reference exposure value. If <code>avar</code> is
+numeric, <code>a</code> must be finite and numeric. If it is a factor,
+<code>a</code> must identify an existing factor level.
+</p>
+</td></tr>
+<tr><td><code id="astar">astar</code></td>
+<td>
+
+<p>Length-one, nonmissing comparison exposure value. The same type and
+factor-level requirements as for <code>a</code> apply. Effect signs represent
+movement from the reference value <code>a</code> to the comparison value
+<code>astar</code> along the path specified by each estimand.
+</p>
+</td></tr>
+<tr><td><code id="data">data</code></td>
+<td>
+
+<p>A nonempty wide-format <code>data.frame</code> with one row per individual.
+Rows, rather than preconstructed long-format records, are sampled with
+replacement in the nonparametric bootstrap. The data frame must contain
+the exposure, all wide mediator and measurement-time variables, primary
+outcome follow-up and event variables, the responses and predictors of
+the mediator and competing-event models, all non-mediator outcome
+predictors, and any variables used in model <code>subset</code> expressions.
+The counting-process response variables in the supplied <code>yreg</code>
+object do not need to be columns of this wide data frame because they are
+reconstructed internally.
+</p>
+<p>The following names are reserved for internal processing and must not
+occur in <code>data</code>: <code>id_boot</code>, <code>.mps_mediator</code>,
+<code>.mps_time</code>, <code>.mps_visit</code>, and <code>.mps_yreg_mvar</code>.
+</p>
+</td></tr>
+<tr><td><code id="time_points">time_points</code></td>
+<td>
+
+<p>Character vector naming the wide-format mediator measurement-time
+columns, in the same order and with the same length as <code>mvar</code> and
+<code>mreg</code>. Names must be unique and must not overlap <code>mvar</code>.
+Values must be numeric, finite, nonnegative, complete, and strictly
+increasing within every individual. The first measurement time must be
+exactly 0. Measurement times and <code>yreg_time</code> must use a common time
+unit.
+</p>
+</td></tr>
+<tr><td><code id="yreg_time">yreg_time</code></td>
+<td>
+
+<p>Length-one character string naming the primary-outcome follow-up time in
+<code>data</code>. Values must be numeric, finite, complete, and strictly
+positive. For the intended competing-risk interpretation, follow-up must
+end at the earliest of the primary event, competing event, or censoring.
+</p>
+</td></tr>
+<tr><td><code id="yreg_event">yreg_event</code></td>
+<td>
+
+<p>Length-one character string naming the primary-event indicator in
+<code>data</code>. It must be a complete numeric or logical 0/1 variable, where
+1 denotes occurrence of the primary event at <code>yreg_time</code>.
+</p>
+</td></tr>
+<tr><td><code id="yreg_mvar">yreg_mvar</code></td>
+<td>
+
+<p>Length-one character string naming the long-format mediator term in the
+<code>yreg</code> formula. It must occur among the outcome predictors and must
+not be one of the internally reserved names listed under <code>data</code>.
+The function creates this long variable from <code>mvar</code> and
+<code>time_points</code> separately within every bootstrap sample and
+counterfactual path.
+</p>
+</td></tr>
+<tr><td><code id="estimate">estimate</code></td>
+<td>
+
+<p>Character string selecting the effect scale. <code>"hazard"</code>, the
+default, returns differences in the constant-coefficient linear predictor
+of the additive-hazards model. <code>"sp"</code> returns differences in
+predicted survival probability at time <code>t</code>. Standard
+<code>match.arg()</code> matching is used.
+</p>
+</td></tr>
+<tr><td><code id="t">t</code></td>
+<td>
+
+<p>Length-one finite positive follow-up horizon used only when
+<code>estimate = "sp"</code>. It must use the same time unit as
+<code>yreg_time</code> and cannot exceed the largest observed value of
+<code>data[[yreg_time]]</code>. It is ignored for hazard differences.
+</p>
+</td></tr>
+<tr><td><code id="peryr">peryr</code></td>
+<td>
+
+<p>Length-one finite positive multiplier used only when
+<code>estimate = "hazard"</code>. Every hazard difference is multiplied by
+this value. The default, 100000, reports a difference per 100,000 units
+of follow-up time; it is interpretable as per 100,000 person-years only
+when the input time variables are measured in years. It is ignored for
+survival-probability differences.
+</p>
+</td></tr>
+<tr><td><code id="nboot">nboot</code></td>
+<td>
+
+<p>Positive integer giving the number of subject-level nonparametric
+bootstrap replicates. The default is 1000. Larger values reduce Monte
+Carlo error but increase run time. <code>nboot = 1</code> is suitable only for
+a smoke test: its reported lower limit, median, and upper limit are all
+the single bootstrap value and are not an inferential confidence
+interval.
+</p>
+</td></tr>
+<tr><td><code id="conf_level">conf_level</code></td>
+<td>
+
+<p>Length-one finite number strictly between 0 and 1 giving the level of the
+equal-tailed percentile bootstrap interval. The default is 0.95, which
+uses the 0.025 and 0.975 empirical quantiles.
+</p>
+</td></tr>
+<tr><td><code id="ncores">ncores</code></td>
+<td>
+
+<p>Positive integer giving the number of bootstrap workers when no external
+parallel backend is registered. The default is 1. Use <code>ncores = 1</code>
+for sequential execution even when an external backend is registered.
+If a parallel <span class="pkg">foreach</span> backend is already registered and
+<code>ncores &gt; 1</code>, that backend determines the actual worker count.
+<span class="pkg">doParallel</span> is needed when the function creates its own workers.
+</p>
+</td></tr>
+</table>
+
+
+<h2 id="details">Details</h2>
+
+<p>The function generalizes the authors' concrete analysis code while retaining
+its model-refitting, counterfactual-history generation, coefficient-sampling,
+and effect-calculation steps. Supplying fitted models gives users flexibility
+over covariates and supported formula terms; it does not cause the original
+fitted coefficients to be reused without bootstrap refitting.
+</p>
+<p>The mediator is represented in wide form in <code>data</code>. During outcome-model
+refitting and counterfactual evaluation, the function reshapes the mediator
+history to counting-process long form. A mediator value is treated as current
+from its recorded measurement time until the next measurement. When a
+competing event is simulated, subsequent mediators on that path remain
+missing, and their post-event long-format records are omitted from the Aalen
+design in the same manner as in the authors' reference code.
+</p>
+
+
+<h2 id="value">Value</h2>
+
+<p>A named list, in the order <code>DE</code>, <code>IEM</code>, <code>IED</code>, and <code>TE</code>.
+Each component is a length-one character string of the form
+<code>"median (lower, upper)"</code>. Values are rounded to at most three decimal
+places, so trailing zeroes may not be printed.
+</p>
+
+<dl>
+<dt>DE</dt><dd><p>Path-specific direct effect.</p>
+</dd>
+<dt>IEM</dt><dd><p>Indirect effect through the longitudinal mediator process.</p>
+</dd>
+<dt>IED</dt><dd><p>Indirect effect through the competing-event process.</p>
+</dd>
+<dt>TE</dt><dd><p>Total effect.</p>
+</dd>
+</dl>
+
+<p>Hazard-scale values include the <code>peryr</code> multiplier. Survival-scale
+values are percentage-point differences. The function returns formatted
+character summaries rather than the underlying replicate-level numeric
+matrix. It does not calculate or return a mediation ratio such as
+<code>IEM / TE</code>.
+</p>
+
+
+<h2 id="counterfactual-paths-and-effect-definitions">Counterfactual paths and effect definitions</h2>
+
+<p>Within each bootstrap replicate, the function evaluates four mean
+counterfactual outcome predictions. For concise notation, let:
+</p>
+
+<dl>
+<dt><i>&mu;_0</i></dt><dd>
+<p>the mean prediction under exposure <code>a</code>, with the mediator and, when
+present, competing-event histories generated under the reference path;
+</p>
+</dd>
+<dt><i>&mu;_1</i></dt><dd>
+<p>the mean prediction after changing the exposure in the outcome model to
+<code>astar</code>, while retaining the reference mediator and competing-event
+histories;
+</p>
+</dd>
+<dt><i>&mu;_2</i></dt><dd>
+<p>the mean prediction after additionally changing the exposure used for the
+competing-event process to <code>astar</code>, while the mediator process is
+still generated under <code>a</code>; and
+</p>
+</dd>
+<dt><i>&mu;_3</i></dt><dd>
+<p>the mean prediction under the full comparison path, with exposure,
+mediator, and competing-event processes generated under <code>astar</code>.
+</p>
+</dd>
+</dl>
+
+<p>The unscaled effects in every bootstrap replicate are
+</p>
+<p style="text-align: center;"><i>DE = &mu;_1 - &mu;_0,</i></p>
+
+<p style="text-align: center;"><i>IED = &mu;_2 - &mu;_1,</i></p>
+
+<p style="text-align: center;"><i>IEM = &mu;_3 - &mu;_2,</i></p>
+
+<p style="text-align: center;"><i>TE = &mu;_3 - &mu;_0.</i></p>
+
+<p>Consequently, before display rounding, <i>TE = DE + IED + IEM</i> within each
+replicate. <code>DE</code> is the path-specific direct effect, <code>IED</code> is the
+indirect effect through the competing-event process, and <code>IEM</code> is the
+indirect effect through the longitudinal mediator process. When
+<code>dreg = NULL</code>, no competing-event path is simulated and <code>IED</code> is
+zero by construction.
+</p>
+<p>For <code>estimate = "hazard"</code>, a positive value denotes a higher additive
+hazard linear predictor along the changed path. Effects are multiplied by
+<code>peryr</code>. The cumulative baseline intercept is omitted from the authors' hazard
+calculation; this function reports the constant-coefficient linear-predictor
+contrast.
+</p>
+<p>For <code>estimate = "sp"</code>, a positive value denotes greater predicted
+survival probability at <code>t</code> along the changed path. Differences are
+multiplied by 100 and are therefore reported in percentage points, not as
+proportions. As in the implemented reference method, predicted survival
+values above 1 are truncated to 1 before contrasts are formed.
+</p>
+
+
+<h2 id="bootstrap-and-model-simulation">Bootstrap and model simulation</h2>
+
+<p>For each of the <code>nboot</code> replicates, the function performs the following
+operations:
+</p>
+
+<ol>
+<li><p> Samples <code>nrow(data)</code> individuals with replacement and assigns a
+new internal subject identifier.
+</p>
+</li>
+<li><p> Refits every mediator model and, when supplied, every competing-event
+model in the resampled wide data.
+</p>
+</li>
+<li><p> Reconstructs counting-process outcome data and refits the Aalen model.
+</p>
+</li>
+<li><p> Generates the mediator histories from conditional mean predictions.
+No mediator residual is drawn. For hazard effects, one multivariate-normal
+coefficient vector is drawn from each refitted mediator model using its
+fitted coefficient vector and covariance matrix. For survival-probability
+effects, the refitted mediator point coefficients are used without this
+additional draw.
+</p>
+</li>
+<li><p> When <code>dreg</code> is supplied, generates competing-event histories by
+independent Bernoulli draws from the refitted models' response-scale
+probabilities, in the path order of the authors' reference code.
+</p>
+</li>
+<li><p> For hazard effects, draws one multivariate-normal vector for the
+constant Aalen coefficients from <code>yreg_boot$gamma</code> and
+<code>yreg_boot$robvar.gamma</code>. For survival-probability effects, obtains
+survival from <code>timereg::predict.aalen()</code> at <code>t</code> without this
+additional coefficient draw.
+</p>
+</li>
+<li><p> Forms <code>DE</code>, <code>IED</code>, <code>IEM</code>, and <code>TE</code> from the four
+counterfactual means described above.
+</p>
+</li></ol>
+
+<p>The displayed point summary is the median of the bootstrap effect values; it
+is not a separate plug-in estimate computed from the original, unresampled
+data. The interval is the equal-tailed percentile interval with probabilities
+<code>(1 - conf_level) / 2</code> and <code>1 - (1 - conf_level) / 2</code>, computed by
+<code>stats::quantile()</code> using its default quantile type. This is a percentile
+interval, not a normal, basic, studentized, or BCa interval.
+</p>
+
+
+<h2 id="parallel-execution-and-reproducibility">Parallel execution and reproducibility</h2>
+
+<p>The function has no seed argument. Call <code>set.seed()</code> before the function
+if reproducible results are needed. With <code>ncores = 1</code>, bootstrap
+replicates run sequentially using the caller's random-number stream. With
+<code>ncores &gt; 1</code> and no registered parallel backend (or only a registered
+<code>doSEQ</code> backend), the function creates a <span class="pkg">parallel</span> cluster with
+<code>ncores</code> workers through <span class="pkg">doParallel</span> and stops it on return or
+error. An already registered parallel <span class="pkg">foreach</span> backend is used instead.
+</p>
+<p>For parallel execution, the function draws one seed per bootstrap replicate
+from the caller's random-number stream and sets that replicate's seed inside
+its worker. Thus repeated parallel calls with the same input, seed, worker
+setup, and package versions are reproducible across worker counts. Parallel
+and sequential calls do not generally produce identical draws under the same
+initial seed. For comparison with the authors' sequential code, use
+<code>ncores = 1</code> and match the input rows and row order, model
+specifications, arguments, seed, R version, and relevant package versions.
+</p>
+
+
+<h2 id="validation-missing-values-and-bootstrap-failures">Validation, missing values, and bootstrap failures</h2>
+
+<p>Input structure and initial fitted objects are checked before bootstrap
+execution. The mediator and competing-event fits must have finite,
+full-rank coefficients. Binomial models must have converged, contain both
+outcome values among positive-weight observations, and avoid fitted
+probabilities at numerical boundaries. Covariance matrices used for
+multivariate-normal draws must be finite, symmetric, and positive
+semidefinite. The Aalen model must provide finite, named constant
+coefficients and a compatible counterfactual design matrix.
+</p>
+<p>The primary-event and time-point variables have the completeness requirements
+listed under their arguments. Other missing values are governed by the
+supplied model calls and their <code>na.action</code>; however, every active
+counterfactual history must ultimately yield finite and complete mediator,
+competing-event, and outcome predictions.
+</p>
+<p>All models are checked again after each bootstrap refit. A resample can, for
+example, become singular, lose one competing-event response category, exhibit
+separation, or produce an invalid prediction even when the original fit is
+valid. Such a replicate stops the call with an error identifying the affected
+model or bootstrap iteration. Invalid replicates are not silently discarded,
+replaced, or retried, because doing so would change the authors' method.
+</p>
+
+
+<h2 id="note">Note</h2>
+
+<p>The function implements the supplied model specifications and the authors'
+algorithm; it does not by itself establish causal identification. Scientific
+interpretation additionally requires the identification, consistency,
+positivity, temporal-ordering, and model-correctness assumptions appropriate
+to the path-specific estimands and study design.
+</p>
+
+
+<h2 id="see-also">See Also</h2>
+
+<p><code>lm</code>, <code>glm</code>,
+<code>binomial</code>, <code>Surv</code>,
+<code>tmerge</code>, <code>aalen</code>,
+<code>predict.aalen</code>,
+<code>registerDoSEQ</code>,
+<code>makeCluster</code>, and
+<code>set.seed</code>.
+</p>
+
+
+<h2 id="examples">Examples</h2>
+
+<pre><code class='language-R'>## Not run: 
+## Required wide layout: one row per individual. This example assumes dat
+## already contains E, C, M_1--M_3, D1--D3, time_to_event, eventHappened,
+## and the three mediator measurement-time columns.
+mvar &lt;- c("M_1", "M_2", "M_3")
+time_points &lt;- c("time_1", "time_2", "time_3")
+
+## Continuous mediator models in visit order.
+mreg &lt;- list(
+  stats::lm(M_1 ~ E + C, data = dat),
+  stats::lm(M_2 ~ E + M_1 + C, data = dat),
+  stats::lm(M_3 ~ E + M_2 + C, data = dat)
+)
+
+## Binary competing-event models in the same order. If risk-set restrictions
+## are needed, encode them in dat and use subset= or NA responses.
+dreg &lt;- list(
+  stats::glm(D1 ~ E + M_1 + C, data = dat,
+             family = stats::binomial("logit")),
+  stats::glm(D2 ~ E + M_2 + C, data = dat,
+             family = stats::binomial("logit")),
+  stats::glm(D3 ~ E + M_3 + C, data = dat,
+             family = stats::binomial("logit"))
+)
+
+## Construct the observed counting-process data used to fit yreg.
+dat$id_for_yreg &lt;- seq_len(nrow(dat))
+outcome_long &lt;- survival::tmerge(
+  dat, dat, id = id_for_yreg,
+  endpt = event(time_to_event, eventHappened)
+)
+mediator_long &lt;- stats::reshape(
+  dat,
+  direction = "long",
+  varying = list(mvar, time_points),
+  v.names = c("M", "mediator_time"),
+  timevar = "visit",
+  times = seq_along(mvar),
+  idvar = "id_for_yreg"
+)
+mediator_long &lt;- mediator_long[
+  order(mediator_long$id_for_yreg, mediator_long$mediator_time),
+]
+outcome_long &lt;- survival::tmerge(
+  outcome_long, mediator_long, id = id_for_yreg,
+  M = tdc(mediator_time, M)
+)
+
+## All outcome predictors must use constant Aalen coefficients.
+library(timereg)
+yreg &lt;- timereg::aalen(
+  survival::Surv(tstart, tstop, endpt) ~
+    const(E) + const(M) + const(C),
+  data = outcome_long,
+  id = NULL,
+  n.sim = 0,
+  robust = 1,
+  resample.iid = 1
+)
+
+exposure_values &lt;- unname(stats::quantile(dat$E, c(0.25, 0.75)))
+
+## Use one core for comparison with the reference code.
+set.seed(111)
+fit &lt;- cmest_pathcomprisk(
+  dreg = dreg,
+  mreg = mreg,
+  mvar = mvar,
+  yreg = yreg,
+  avar = "E",
+  a = exposure_values[1],
+  astar = exposure_values[2],
+  data = dat,
+  time_points = time_points,
+  yreg_time = "time_to_event",
+  yreg_event = "eventHappened",
+  yreg_mvar = "M",
+  estimate = "hazard",
+  peryr = 100000,
+  nboot = 1000,
+  conf_level = 0.95,
+  ncores = 1
+)
+
+## End(Not run)
+</code></pre>
+
+</article>
+<aside><p>On this page</p><nav aria-label="On this page"><a href="#description">Description</a>
+<a href="#usage">Usage</a>
+<a href="#arguments">Arguments</a>
+<a href="#details">Details</a>
+<a href="#value">Value</a>
+<a href="#counterfactual-paths-and-effect-definitions">Counterfactual paths and effect definitions</a>
+<a href="#bootstrap-and-model-simulation">Bootstrap and model simulation</a>
+<a href="#parallel-execution-and-reproducibility">Parallel execution and reproducibility</a>
+<a href="#validation-missing-values-and-bootstrap-failures">Validation, missing values, and bootstrap failures</a>
+<a href="#note">Note</a>
+<a href="#see-also">See Also</a>
+<a href="#examples">Examples</a></nav></aside>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Developed by Chuqi Chen under Linda Valeri’s supervision.</p>
+    <p><a href="https://bs1125.github.io/CMAverse/">CMAverse project</a> · <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk">Source on GitHub</a></p>
+  </div>
+</footer>
+</body>
+</html>
