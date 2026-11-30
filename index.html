@@ -15,27 +15,57 @@
   <div class="wrap header-inner">
     <a class="brand" href="index.html">cmest_pathcomprisk</a>
     <nav class="menu" aria-label="Main navigation">
-      <a href="quickstart.html">Quickstart</a><a href="method.html">Method</a><a href="examples.html">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
+      <a href="method.html">Modeling overview</a><a href="quickstart.html">Quickstart</a><a href="examples.html">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
       <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk" class="github">GitHub</a>
     </nav>
   </div>
 </header>
 <main id="main">
-<section class="hero">
-<div class="wrap hero-layout">
-  <div>
-    <p class="label">CMAverse development fork</p>
-    <h1>Path-specific mediation with competing risks</h1>
-    <p class="lead">Estimate how an exposure affects a time-to-event outcome through
-      a longitudinal mediator and a competing event, such as death before disease onset.</p>
-    <div class="actions">
-      <a class="button" href="quickstart.html">Get started</a>
-      <a class="button secondary" href="examples.html">Run an example</a>
-    </div>
-  </div>
-  <section class="hero-panel" aria-labelledby="install">
-    <h2 id="install">Install from GitHub</h2>
-    <div class="code-block">
+<div class="wrap doc">
+<article><h1>Path-specific mediation with competing risks</h1>
+<section id="about">
+  <h2>About the command</h2>
+  <p><code>cmest_pathcomprisk()</code> is available in this development fork of
+    <code>CMAverse</code>. It estimates how an exposure affects the timing of a primary
+    event through a repeatedly measured mediator and a competing event.</p>
+  <p>Follow the <a href="quickstart.html">quickstart guide</a>,
+    read the <a href="method.html">modeling overview</a>, or try
+    the <a href="examples.html">reproducible examples</a> with bundled synthetic data.</p>
+</section>
+<section id="dag">
+  <h2>Directed acyclic graph (DAG)</h2>
+  <p>Follow the arrows from exposure <strong>E</strong> to outcome <strong>Y</strong>.
+    Two visits show how mediator and competing event histories develop over time.</p>
+  <figure class="dag">
+  <a href="assets/longitudinal-dag.png" class="dag-image"
+    aria-label="View the causal diagram at full size">
+    <img src="assets/longitudinal-dag.png" width="1120" height="494"
+      alt="Two-visit DAG. E points to M1, D1, and Y. M1 points to D1 and M2. D1 points to D2 and M2. M2 points to D2 and Y. D2 points to Y.">
+  </a>
+  <figcaption>
+    <p><strong>E</strong> is the baseline exposure, <strong>M₁</strong> and
+      <strong>M₂</strong> are mediator measurements at two visits,
+      <strong>D₁</strong> and <strong>D₂</strong> are the corresponding competing event
+      indicators, and <strong>Y</strong> is time to the primary event.</p>
+    <p>The dashed arrow from <strong>D₁</strong> to <strong>M₂</strong> shows
+      what happens when a competing event, such as death, occurs before the
+      second visit. It prevents the second mediator measurement and any later
+      primary event.
+      This teaching diagram highlights selected arrows from the
+      <a href="https://doi.org/10.1002/sim.70425">full DAG in the method paper</a>.</p>
+  </figcaption>
+</figure>
+</section>
+<section id="modeling">
+  <h2>Statistical modeling</h2>
+  <p>Supply linear models for a continuous mediator, binomial models when competing events
+    are present, and an Aalen additive hazards model for the primary outcome. The mediational
+    g-formula estimates direct, indirect, and total effects on the hazard or survival
+    probability scale. See the <a href="method.html#effects">effect definitions</a>.</p>
+</section>
+<section id="install">
+  <h2>Installation</h2>
+  <div class="code-block">
   <pre tabindex="0"><code class="language-r"># Run once if remotes is missing
 install.packages("remotes")
 
@@ -48,39 +78,22 @@ remotes::install_github(
 library(CMAverse)</code></pre>
   <button class="copy" type="button" aria-label="Copy installation R code" hidden>Copy</button>
 </div>
-    <p>Load <code>CMAverse</code> to use <code>cmest_pathcomprisk()</code>.</p>
-  </section>
-</div>
 </section>
-<div class="wrap home-body">
-  <h2>From data to path-specific effects</h2>
-  <div class="cards">
-    <section class="card">
-      <h3>Prepare your data</h3>
-      <p>Use one row per participant, with wide mediator measurements, visit times,
-      follow-up time, and a primary event indicator.</p>
-      <a href="quickstart.html#data">Data requirements</a>
-    </section>
-    <section class="card">
-      <h3>Supply your fitted models</h3>
-      <p>Use a linear model at each mediator visit, binomial models for competing
-      events when present, and an Aalen additive hazards model for the outcome.</p>
-      <a href="method.html#models">Model overview</a>
-    </section>
-    <section class="card">
-      <h3>Read the effects</h3>
-      <p>Get direct, indirect, and total effects on the hazard or survival probability
-      scale, with percentile bootstrap intervals.</p>
-      <a href="method.html#effects">Effect definitions</a>
-    </section>
-  </div>
-  <section aria-labelledby="citation">
-    <h2 id="citation">Cite the method</h2>
-    <p>Domingo-Relloso A, Zhang Y, Wang Z, et al. (2026).
-      <a href="https://doi.org/10.1002/sim.70425">A Path-Specific Effect Approach to Mediation Analysis With
-      Time-Varying Mediators and Time-to-Event Outcomes Accounting for Competing Risks.</a>
-      <em>Statistics in Medicine</em>, 45, e70425.</p>
-  </section>
+<section id="citation">
+  <h2>Cite the method</h2>
+  <p>Domingo-Relloso A, Zhang Y, Wang Z, et al. (2026).
+    <a href="https://doi.org/10.1002/sim.70425">A Path-Specific Effect Approach to Mediation Analysis With
+    Time-Varying Mediators and Time-to-Event Outcomes Accounting for Competing Risks.</a>
+    <em>Statistics in Medicine</em>, 45, e70425.</p>
+</section></article>
+<aside><h2>Links</h2>
+<ul class="side-list">
+  <li><a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk">Browse source code</a></li>
+  <li><a href="reference/cmest_pathcomprisk.html">Function reference</a></li>
+  <li><a href="https://doi.org/10.1002/sim.70425">Method paper</a></li>
+</ul>
+<h2>Developer</h2>
+<p>Chuqi Chen<br><span class="muted">Command development</span></p></aside>
 </div>
 </main>
 <footer class="site-footer">

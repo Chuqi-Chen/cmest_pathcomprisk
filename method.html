@@ -15,7 +15,7 @@
   <div class="wrap header-inner">
     <a class="brand" href="index.html">cmest_pathcomprisk</a>
     <nav class="menu" aria-label="Main navigation">
-      <a href="quickstart.html">Quickstart</a><a href="method.html" aria-current="page">Method</a><a href="examples.html">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
+      <a href="method.html" aria-current="page">Modeling overview</a><a href="quickstart.html">Quickstart</a><a href="examples.html">Examples</a><a href="reference/cmest_pathcomprisk.html">Reference</a>
       <a href="https://github.com/Chuqi-Chen/cmest_pathcomprisk" class="github">GitHub</a>
     </nav>
   </div>
@@ -26,6 +26,28 @@
 <h1>The mediational g-formula</h1>
 <p class="lead">The command compares four counterfactual paths. Each path assigns an
   exposure value to the outcome, competing event, and mediator processes.</p>
+<section id="dag">
+  <h2>Causal diagram</h2>
+  <figure class="dag">
+  <a href="assets/longitudinal-dag.png" class="dag-image"
+    aria-label="View the causal diagram at full size">
+    <img src="assets/longitudinal-dag.png" width="1120" height="494"
+      alt="Two-visit DAG. E points to M1, D1, and Y. M1 points to D1 and M2. D1 points to D2 and M2. M2 points to D2 and Y. D2 points to Y.">
+  </a>
+  <figcaption>
+    <p><strong>E</strong> is the baseline exposure, <strong>M₁</strong> and
+      <strong>M₂</strong> are mediator measurements at two visits,
+      <strong>D₁</strong> and <strong>D₂</strong> are the corresponding competing event
+      indicators, and <strong>Y</strong> is time to the primary event.</p>
+    <p>The dashed arrow from <strong>D₁</strong> to <strong>M₂</strong> shows
+      what happens when a competing event, such as death, occurs before the
+      second visit. It prevents the second mediator measurement and any later
+      primary event.
+      This teaching diagram highlights selected arrows from the
+      <a href="https://doi.org/10.1002/sim.70425">full DAG in the method paper</a>.</p>
+  </figcaption>
+</figure>
+</section>
 <section id="models">
   <h2>Supported models</h2>
   <div class="table-scroll"><table>
@@ -102,7 +124,8 @@
     <a href="https://doi.org/10.1002/sim.70425">paper</a> describes the estimands, identification assumptions,
     and Strong Heart Study application.</p>
 </section></article>
-<aside><p>On this page</p><nav aria-label="On this page"><a href="#models">Models</a>
+<aside><h2>On this page</h2><nav aria-label="On this page"><a href="#dag">Causal diagram</a>
+<a href="#models">Models</a>
 <a href="#effects">Paths and effects</a>
 <a href="#scales">Effect scales</a>
 <a href="#bootstrap">Bootstrap</a>
