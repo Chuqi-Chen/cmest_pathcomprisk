@@ -43,5 +43,5 @@ example with included synthetic data:
 source(system.file("examples", "pathcomprisk_example.R", package = "CMAverse"))
 ```
 
-[![Command tests](https://github.com/Chuqi-Chen/cmest_pathcomprisk/actions/workflows/pathcomprisk-check.yaml/badge.svg)](https://github.com/Chuqi-Chen/cmest_pathcomprisk/actions/workflows/pathcomprisk-check.yaml)
+[![Command tests](https://github.com/Chuqi-Chen/cmest_pathcomprisk/actions/workflows/pathcomprisk-check.yaml/badge.svg?branch=master)](https://github.com/Chuqi-Chen/cmest_pathcomprisk/actions/workflows/pathcomprisk-check.yaml)
 
