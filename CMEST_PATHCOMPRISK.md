@@ -21,20 +21,18 @@ After fitting the mediator (`M1`-`M3`), competing-event (`L1`-`L3`), and
 Aalen outcome (`Y`) models, run:
 
 ```r
-nboot <- 1000L
-ncores <- 4L
 fit <- cmest_pathcomprisk(
   dreg = list(L1, L2, L3), mreg = list(M1, M2, M3), mvar = mvar,
   yreg = Y, avar = "E", a = 0, astar = 1,
   data = dat, time_points = time_points,
   yreg_time = "time_to_event", yreg_event = "eventHappened", yreg_mvar = "M",
-  estimate = "hazard", peryr = 100000, nboot = nboot, ncores = ncores
+  estimate = "hazard", peryr = 100000, nboot = 1000, ncores = 1
 )
 ```
 
-Here `a = 0` and `astar = 1` are the function's default exposure values;
-choose values appropriate to your data. The function's default `ncores` is
-one; this example requests four. For model and data requirements, see
+This example uses the default exposure values (`a = 0`, `astar = 1`),
+1,000 bootstrap replicates, and one core. Choose exposure values appropriate
+to your data. For model and data requirements, see
 `?cmest_pathcomprisk`. Call `set.seed()` before fitting if you want reproducible
 results. The command returns `DE`, `IEM`, `IED`, and `TE`. For a runnable
 example with included synthetic data:
